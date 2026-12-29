@@ -43,3 +43,11 @@ jobs:
         run: |
           test -f build/libCommonLibSSE.so
           file build/libCommonLibSSE.so
+
+      - name: Upload Android ARM64 library
+        uses: actions/upload-artifact@v4
+        with:
+          name: libCommonLibSSE-android-arm64
+          path: build/libCommonLibSSE.so
+          if-no-files-found: error
+          retention-days: 30
