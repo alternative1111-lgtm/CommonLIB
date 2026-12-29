@@ -1,4 +1,6 @@
-# CommonLibSSE Android ARM64
+# CommonLIB
+
+CommonLibSSE Android ARM64 bootstrap and port.
 
 This repository bootstraps a modular C++20 `libCommonLibSSE.so` for Android API 29.
 
