@@ -180,7 +180,6 @@ private:
     MessagingInterface messaging;
     mutable std::mutex pluginsMutex;
     std::mutex loadMutex;
-    std::uint32_t runtimeVersion{ 0 };
     std::vector<LoadedPlugin> plugins;
     PluginHandle nextHandle{ 1 };
 };

@@ -16,7 +16,7 @@ Keep Windows x64 `sizeof`, member offsets, enums, and `static_assert` checks unc
 
 `CommonLibHostCallbacks` and `CommonLibHostConfig` use fixed primitive types and a single `extern "C"` ABI version field. ABI v2 uses `plugin_directory` and `runtime_version` initialization fields. Host callbacks never receive C++ types. Rebuild both sides when `abi_version` changes.
 
-Plugins must be built with the same Android NDK and C++ ABI as CommonLibSSE. They export a version-data object named `SKSEPlugin_Version` (or legacy `SKSEPlugin_Query`) and `SKSEPlugin_Load`. `RE::ABI::GetWin64VTableSlot` only performs a raw lookup; Android virtual calls require ABI-audited thunks.
+Plugins must be built with the same Android NDK and C++ ABI as CommonLibSSE. They export a version-data object named `SKSEPlugin_Version` (or legacy `SKSEPlugin_Query`) and `SKSEPlugin_Load`. If the host supplies a nonzero runtime, version-data plugins must list that exact version in `compatibleVersions`; legacy query plugins receive the runtime in `QueryInterface`. `RE::ABI::GetWin64VTableSlot` only performs a raw lookup; Android virtual calls require ABI-audited thunks.
 
 ## Host integration
 
@@ -31,4 +31,4 @@ Plugins must be built with the same Android NDK and C++ ABI as CommonLibSSE. The
 
 ## Plugin integration build
 
-The Android CI build produces `libCommonLibSSE.so` and `libTestPlugin.so` with NDK r25c, API 29, and C++20. Install the core library where the host linker can resolve it and place plugin `.so` files under the configured `SKSE/Plugins` directory.
+The Android CI build produces `libCommonLibSSE.so` and `libTestPlugin.so` with NDK r25c, API 29, and C++20. Install the core library where the host linker can resolve it and place plugin `.so` files under the configured `SKSE/Plugins` directory. The Lazy JIT example resolves a loaded ELF module by name and reads relative offsets from `SKSE/Plugins/SkyrimSE.offsets` (one decimal or hexadecimal address per ID, with `#` comments). Its hook callback remains a host-provided adapter because executable-memory and patching policy belongs to the APK.

@@ -1,19 +1,95 @@
 #include "CommonLibBridge.h"
 
 #include <dlfcn.h>
+#include <link.h>
 #include <sys/uio.h>
 #include <unistd.h>
 
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <limits>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace {
 
 struct LazyJITHostContext {
     uintptr_t imageBase;
     const char* logTag;
+    std::unordered_map<std::string, std::vector<uintptr_t>> offsetTables;
 };
+
+struct ModuleSearch {
+    const char* name;
+    uintptr_t base;
+};
+
+int FindModule(dl_phdr_info* info, size_t, void* context)
+{
+    auto* search = static_cast<ModuleSearch*>(context);
+    if (!search || !info || !info->dlpi_name || !*info->dlpi_name) {
+        return 0;
+    }
+    if (std::strstr(info->dlpi_name, search->name)) {
+        search->base = static_cast<uintptr_t>(info->dlpi_addr);
+        return 1;
+    }
+    return 0;
+}
+
+uintptr_t FindModuleBase(const char* moduleName)
+{
+    if (!moduleName || !*moduleName) {
+        return 0;
+    }
+    ModuleSearch search{ moduleName, 0 };
+    ::dl_iterate_phdr(FindModule, &search);
+    return search.base;
+}
+
+bool LoadOffsetTable(const char* path, uintptr_t imageBase,
+                     std::vector<uintptr_t>* addresses)
+{
+    if (!path || !addresses || imageBase == 0) {
+        return false;
+    }
+    std::ifstream input(path);
+    if (!input) {
+        return false;
+    }
+
+    std::vector<uintptr_t> loaded;
+    std::string line;
+    while (std::getline(input, line)) {
+        const auto first = line.find_first_not_of(" \t\r");
+        if (first == std::string::npos || line[first] == '#') {
+            continue;
+        }
+        const auto last = line.find_last_not_of(" \t\r");
+        const std::string value = line.substr(first, last - first + 1);
+        if (value.empty() || value.front() == '-') {
+            return false;
+        }
+
+        errno = 0;
+        char* end = nullptr;
+        const auto offset = std::strtoull(value.c_str(), &end, 0);
+        if (errno == ERANGE || end == value.c_str() || *end != '\0' ||
+            offset > std::numeric_limits<uintptr_t>::max() - imageBase) {
+            return false;
+        }
+        loaded.push_back(imageBase + static_cast<uintptr_t>(offset));
+    }
+    if (input.bad() || loaded.empty()) {
+        return false;
+    }
+    *addresses = std::move(loaded);
+    return true;
+}
 
 uintptr_t ResolveAddress(void* context, const char* table, uint32_t id)
 {
@@ -22,10 +98,9 @@ uintptr_t ResolveAddress(void* context, const char* table, uint32_t id)
         return 0;
     }
 
-    // Replace this lookup with the host's actual SkyrimSE.exe offset table.
-    static const uintptr_t exampleTable[] = { 0x1000, 0x2400, 0x4800 };
-    return id < sizeof(exampleTable) / sizeof(exampleTable[0])
-               ? host->imageBase + exampleTable[id]
+    const auto found = host->offsetTables.find(table);
+    return found != host->offsetTables.end() && id < found->second.size()
+               ? found->second[id]
                : 0;
 }
 
@@ -49,7 +124,9 @@ uint32_t InstallHook(void* context, uintptr_t target,
 uint32_t ReadMemory(void* context, uintptr_t address, void* destination, size_t size)
 {
     (void)context;
-    if (!address || !destination || size == 0) {
+    if (!address || !destination || size == 0 ||
+        size > static_cast<size_t>(std::numeric_limits<ssize_t>::max()) ||
+        size > std::numeric_limits<uintptr_t>::max() - address) {
         return 0;
     }
     iovec local{ destination, size };
@@ -62,7 +139,9 @@ uint32_t ReadMemory(void* context, uintptr_t address, void* destination, size_t 
 uint32_t WriteMemory(void* context, uintptr_t address, const void* source, size_t size)
 {
     (void)context;
-    if (!address || !source || size == 0) {
+    if (!address || !source || size == 0 ||
+        size > static_cast<size_t>(std::numeric_limits<ssize_t>::max()) ||
+        size > std::numeric_limits<uintptr_t>::max() - address) {
         return 0;
     }
     iovec local{ const_cast<void*>(source), size };
@@ -91,12 +170,20 @@ Function ResolveSymbol(void* library, const char* name)
 
 int main()
 {
-    LazyJITHostContext host{
-        .imageBase = 0x7000000000ULL,
-        .logTag = "LazyJITHost"
-    };
+    static const char targetModule[] = "SkyrimSE";
+    static const char pluginDirectory[] =
+        "/sdcard/Android/data/com.bethesda.skyrim/files/SKSE/Plugins";
+    static const char offsetTableName[] = "SkyrimSE";
 
-    // A real APK obtains this base from process maps or the host ELF loader.
+    LazyJITHostContext host{
+        .imageBase = FindModuleBase(targetModule),
+        .logTag = "LazyJITHost",
+        .offsetTables = {}
+    };
+    if (host.imageBase == 0) {
+        std::fprintf(stderr, "Unable to find loaded ELF module containing %s\n", targetModule);
+        return 1;
+    }
 
     void* commonLib = dlopen("libCommonLibSSE.so", RTLD_LAZY | RTLD_LOCAL);
     if (!commonLib) {
@@ -127,8 +214,6 @@ int main()
         WriteMemory,
         OnLog
     };
-    static const char pluginDirectory[] =
-        "/sdcard/Android/data/com.bethesda.skyrim/files/SKSE/Plugins";
 
     const CommonLibHostConfig config{
         .abi_version = COMMONLIB_ABI_VERSION,
@@ -139,10 +224,18 @@ int main()
         .runtime_version = 0x01000640u
     };
 
+    // One hexadecimal or decimal relative address per ID, with # comments allowed.
+    const std::string offsetPath = std::string(pluginDirectory) + "/SkyrimSE.offsets";
+    std::vector<uintptr_t> addresses;
+    if (!LoadOffsetTable(offsetPath.c_str(), host.imageBase, &addresses)) {
+        std::fprintf(stderr, "Unable to load offset table: %s\n", offsetPath.c_str());
+        dlclose(commonLib);
+        return 1;
+    }
+    host.offsetTables.emplace(offsetTableName, addresses);
+
     // Register offsets before initialization: plugin SKSEPlugin_Load may resolve them immediately.
-    static const uintptr_t exampleOffsets[] = { 0x1000, 0x2400, 0x4800 };
-    if (registerOffsetTable("SkyrimSE", exampleOffsets,
-                            sizeof(exampleOffsets) / sizeof(exampleOffsets[0])) != 0) {
+    if (registerOffsetTable(offsetTableName, addresses.data(), addresses.size()) != 0) {
         dlclose(commonLib);
         return 1;
     }

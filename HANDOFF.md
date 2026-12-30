@@ -28,8 +28,10 @@ production APK must replace it with a validated ARM64 hook/trampoline implementa
 
 ## Next-session action plan
 
-1. Complete host-driven initialization and the integration wrapper (current Step 1).
-2. Replace wrapper placeholders with real process module discovery, offset-table loading,
-   and ARM64 hook/trampoline implementation.
-3. Extend plugin compatibility checks to validate `compatibleVersions`.
-4. Run and publish the Android NDK r25c CI build artifacts.
+1. Complete host-driven initialization and the integration wrapper (done).
+2. Discover the loaded ELF module and load/register relative offsets before initialization
+   (done). Implement the final hook callback using the Lazy JIT APK's approved executable
+   memory/trampoline API; that host-specific interface is not present in this repository.
+3. Validate `compatibleVersions` against the supplied runtime (done for nonzero runtimes).
+4. Run and publish Android NDK r25c CI artifacts (verified on the prior ABI-v2 commit;
+   rerun CI for subsequent changes).
