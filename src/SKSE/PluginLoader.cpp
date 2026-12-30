@@ -99,9 +99,10 @@ PluginLoader& PluginLoader::GetSingleton()
     return loader;
 }
 
-std::size_t PluginLoader::LoadPlugins(std::string_view directory)
+std::size_t PluginLoader::LoadPlugins(std::string_view directory, std::uint32_t runtimeVersion)
 {
     std::lock_guard loadLock(loadMutex);
+    this->runtimeVersion = runtimeVersion;
 
     std::string path;
     if (directory.empty()) {
@@ -171,7 +172,7 @@ std::size_t PluginLoader::LoadPlugins(std::string_view directory)
             const auto query = reinterpret_cast<PluginQuery>(
                 RE::Platform::GetLibrarySymbol(library, "SKSEPlugin_Query"));
             if (query) {
-                const QueryInterface queryInterface{};
+                const QueryInterface queryInterface{ 1, runtimeVersion, 0, false };
                 info = {};
                 metadataValid = query(&queryInterface, &info) && info.infoVersion == 1 &&
                                 info.version != 0 && info.name && info.name[0] != '\0';

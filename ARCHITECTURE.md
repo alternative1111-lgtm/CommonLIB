@@ -14,7 +14,7 @@
 
 Keep Windows x64 `sizeof`, member offsets, enums, and `static_assert` checks unchanged. ARM64 uses AArch64 PCS and Itanium C++ ABI; virtual dispatch layouts must be audited rather than assumed. The patcher marks virtual declarations with `TODO(ABI):`.
 
-`CommonLibHostCallbacks` and `CommonLibHostConfig` use fixed primitive types and a single `extern "C"` ABI version field. Host callbacks never receive C++ types. Rebuild both sides when `abi_version` changes.
+`CommonLibHostCallbacks` and `CommonLibHostConfig` use fixed primitive types and a single `extern "C"` ABI version field. ABI v2 uses `plugin_directory` and `runtime_version` initialization fields. Host callbacks never receive C++ types. Rebuild both sides when `abi_version` changes.
 
 Plugins must be built with the same Android NDK and C++ ABI as CommonLibSSE. They export a version-data object named `SKSEPlugin_Version` (or legacy `SKSEPlugin_Query`) and `SKSEPlugin_Load`. `RE::ABI::GetWin64VTableSlot` only performs a raw lookup; Android virtual calls require ABI-audited thunks.
 
@@ -22,9 +22,9 @@ Plugins must be built with the same Android NDK and C++ ABI as CommonLibSSE. The
 
 1. Load `libCommonLibSSE.so`.
 2. Supply `resolve_address`, `install_hook`, `read_memory`, `write_memory`, and `on_log`.
-3. Optionally call `CommonLib_SetPluginDirectory` before initialization; null/empty selects the default directory.
-4. Call `CommonLib_Initialize`.
-5. Register named offset arrays with `CommonLib_RegisterOffsetTable`.
+3. Pass the host-owned plugin directory and target `SkyrimSE.exe` runtime version in `CommonLibHostConfig.plugin_directory` and `CommonLibHostConfig.runtime_version`.
+4. Call `CommonLib_Initialize`; `abi_version` must equal `COMMONLIB_ABI_VERSION` (2). `CommonLib_SetPluginDirectory` remains a compatibility helper and must be called before initialization.
+5. Register named offset arrays with `CommonLib_RegisterOffsetTable` before initialization, because plugin loading begins during `CommonLib_Initialize`.
 6. Initialization scans `/sdcard/Android/data/com.bethesda.skyrim/files/SKSE/Plugins` by default; each valid plugin gets a `LoadInterface` and can register lifecycle listeners.
 7. Dispatch host-neutral events with `CommonLib_DispatchEvent` using `CommonLibEventType` values such as `COMMONLIB_EVENT_DATA_LOADED` and `COMMONLIB_EVENT_POST_LOAD_GAME`.
 8. Call `CommonLib_Shutdown` during library unload to unregister listeners and close plugins.

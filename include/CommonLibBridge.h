@@ -8,6 +8,7 @@ extern "C" {
 #endif
 
 #define COMMONLIB_API __attribute__((visibility("default")))
+#define COMMONLIB_ABI_VERSION 2
 
 /// Host-neutral SKSE lifecycle messages accepted by CommonLib_DispatchEvent.
 typedef enum CommonLibEventType {
@@ -47,6 +48,10 @@ typedef struct CommonLibHostConfig {
     void* host_context;
     /// Pointer to the callback table; the host owns its lifetime.
     const CommonLibHostCallbacks* callbacks;
+    /// Plugin directory selected by the host; null or empty uses the default path.
+    const char* plugin_directory;
+    /// Host-provided target SkyrimSE.exe runtime version (for example 0x01000640 for 1.6.640).
+    uint32_t runtime_version;
 } CommonLibHostConfig;
 
 /// Initialize CommonLibSSE and retain host callbacks.
