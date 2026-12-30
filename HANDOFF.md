@@ -19,7 +19,9 @@ unchanged to legacy `SKSEPlugin_Query` implementations; the host chooses and doc
 its packing/format. `CommonLib_SetPluginDirectory` remains available for compatibility,
 but the initialization config is authoritative when `plugin_directory` is non-empty.
 
-The standalone integration example is `examples/LazyJITHostIntegration.cpp`.
+The standalone integration example is `host_bridge/LazyJITHost.cpp`. It accepts the plugin
+directory, packed runtime version, module name, and offset-file path as arguments instead of
+hardcoding host paths or the target runtime.
 
 The wrapper registers its offset table before initialization so plugins can resolve offsets
 inside `SKSEPlugin_Load`. Its `process_vm_readv`/`process_vm_writev` callbacks demonstrate
