@@ -331,8 +331,8 @@ namespace RE
 
 			const auto [newCap, newEntries] = [&]() {
 				constexpr std::uint64_t min = allocator_type::min_size();
-				static_assert(min > 0 && std::has_single_bit(min));
-				const auto cap = std::max(std::bit_ceil<std::uint64_t>(a_count), min);
+				static_assert(min > 0 && stl::has_single_bit(min));
+				const auto cap = std::max(stl::bit_ceil<std::uint64_t>(a_count), min);
 				assert(cap >= min);
 				if (cap > 1u << 31) {
 					stl::report_and_fail("a buffer grew too large"sv);
@@ -505,7 +505,7 @@ namespace RE
 			noexcept(noexcept(hash_function(a_key)))
 		{
 			assert(get_entries() != nullptr);
-			assert(std::has_single_bit(_capacity));
+			assert(stl::has_single_bit(_capacity));
 
 			const auto hash = hash_function(a_key);
 			const auto idx = hash & (_capacity - 1);  // quick modulo
@@ -518,7 +518,7 @@ namespace RE
 		{
 			assert(_free > 0);
 			assert(get_entries() != nullptr);
-			assert(std::has_single_bit(_capacity));
+			assert(stl::has_single_bit(_capacity));
 			assert([&]() noexcept {
 				const auto begin = get_entries();
 				const auto end = get_entries() + _capacity;
@@ -646,7 +646,7 @@ namespace RE
 	struct BSTStaticHashMapBase
 	{
 	public:
-		static_assert(N > 0 && std::has_single_bit(N));
+		static_assert(N > 0 && stl::has_single_bit(N));
 
 		template <std::size_t S, std::size_t A>
 		struct Allocator

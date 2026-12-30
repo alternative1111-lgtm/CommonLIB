@@ -77,6 +77,26 @@ Type* construct_at(Type* location, Args&&... args)
     return ::new (static_cast<void*>(location)) Type(std::forward<Args>(args)...);
 }
 
+/// NDK r25c libc++ compatibility for missing `<bit>` helpers.
+template<std::unsigned_integral Type>
+[[nodiscard]] constexpr bool has_single_bit(Type value) noexcept
+{
+    return value != 0 && (value & (value - 1)) == 0;
+}
+
+template<std::unsigned_integral Type>
+[[nodiscard]] constexpr Type bit_ceil(Type value) noexcept
+{
+    if (value <= 1) {
+        return 1;
+    }
+    Type result = 1;
+    while (result < value && result <= std::numeric_limits<Type>::max() / 2) {
+        result <<= 1;
+    }
+    return result < value ? 0 : result;
+}
+
 /// Compact enum wrapper used by CommonLibSSE's public engine structures.
 template<class Enum, class Underlying = std::underlying_type_t<Enum>>
 class enumeration {
