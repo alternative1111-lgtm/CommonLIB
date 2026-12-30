@@ -35,7 +35,6 @@ inline constexpr int ANDROID_LOG_ERROR = 6;
 #include <mutex>
 #include <optional>
 #include <span>
-#include <source_location>
 #include <string>
 #include <string_view>
 #include <type_traits>
