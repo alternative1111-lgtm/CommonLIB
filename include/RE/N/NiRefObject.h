@@ -21,7 +21,7 @@ namespace RE
 
 		void                                  IncRefCount();
 		void                                  DecRefCount();
-		[[nodiscard]] constexpr std::uint32_t GetRefCount() const noexcept { return _refCount; }
+		[[nodiscard]] std::uint32_t GetRefCount() const noexcept { return _refCount; }
 
 		[[nodiscard]] static volatile std::uint32_t* GetTotalObjectCount();
 
