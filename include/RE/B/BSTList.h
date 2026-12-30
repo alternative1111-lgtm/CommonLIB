@@ -308,7 +308,7 @@ namespace RE
 			auto node = _listHead.next;
 			if (node) {
 				_listHead.next = node->next;
-				std::construct_at(std::addressof(_listHead.item), std::move(node->item));
+				stl::construct_at(std::addressof(_listHead.item), std::move(node->item));
 				delete node;
 			}
 		}
@@ -382,7 +382,7 @@ namespace RE
 			}
 
 			std::destroy_at(std::addressof(_listHead.item));
-			std::construct_at(std::addressof(_listHead.item), std::forward<Args>(a_args)...);
+			stl::construct_at(std::addressof(_listHead.item), std::forward<Args>(a_args)...);
 		}
 
 		inline void resize_impl(size_type a_count, const_reference a_value)

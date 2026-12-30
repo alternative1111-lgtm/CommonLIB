@@ -90,7 +90,7 @@ namespace RE
 			{
 				static_assert(std::same_as<std::decay_t<Arg>, value_type>);
 				destroy();
-				std::construct_at(std::addressof(value), std::forward<Arg>(a_value));
+				stl::construct_at(std::addressof(value), std::forward<Arg>(a_value));
 				next = const_cast<entry_type*>(a_next);
 				assert(has_value());
 			}
@@ -133,14 +133,14 @@ namespace RE
 
 			template <class V>
 			iterator_base(const iterator_base<V>& a_rhs) noexcept  //
-				requires(std::convertible_to<typename iterator_base<V>::reference, reference>) :
+				requires(stl::convertible_to<typename iterator_base<V>::reference, reference>) :
 				_first(a_rhs._first),
 				_last(a_rhs._last)
 			{}
 
 			template <class V>
 			iterator_base& operator=(const iterator_base<V>& a_rhs) noexcept  //
-				requires(std::convertible_to<typename iterator_base<V>::reference, reference>)
+				requires(stl::convertible_to<typename iterator_base<V>::reference, reference>)
 			{
 				assert(_last == a_rhs._last);
 				_first = a_rhs._first;
@@ -288,9 +288,9 @@ namespace RE
 		std::pair<iterator, bool> insert(const value_type& a_value) { return do_insert(a_value); }
 		std::pair<iterator, bool> insert(value_type&& a_value) { return do_insert(std::move(a_value)); }
 
-		template <std::input_iterator InputIt>
+		template <stl::input_iterator InputIt>
 		void insert(InputIt a_first, InputIt a_last)  //
-			requires(std::convertible_to<std::iter_reference_t<InputIt>, const_reference>)
+			requires(stl::convertible_to<stl::iter_reference_t<InputIt>, const_reference>)
 		{
 			reserve(size() + static_cast<size_type>(std::distance(a_first, a_last)));
 			for (; a_first != a_last; ++a_first) {
@@ -300,7 +300,7 @@ namespace RE
 
 		template <class... Args>
 		std::pair<iterator, bool> emplace(Args&&... a_args)  //
-			requires(std::constructible_from<value_type, Args...>)
+			requires(stl::constructible_from<value_type, Args...>)
 		{
 			return insert(value_type(std::forward<Args>(a_args)...));
 		}
@@ -331,8 +331,8 @@ namespace RE
 
 			const auto [newCap, newEntries] = [&]() {
 				constexpr std::uint64_t min = allocator_type::min_size();
-				static_assert(min > 0 && std::has_single_bit(min));
-				const auto cap = std::max(std::bit_ceil<std::uint64_t>(a_count), min);
+				static_assert(min > 0 && stl::has_single_bit(min));
+				const auto cap = std::max(stl::bit_ceil<std::uint64_t>(a_count), min);
 				assert(cap >= min);
 				if (cap > 1u << 31) {
 					stl::report_and_fail("a buffer grew too large"sv);
@@ -505,7 +505,7 @@ namespace RE
 			noexcept(noexcept(hash_function(a_key)))
 		{
 			assert(get_entries() != nullptr);
-			assert(std::has_single_bit(_capacity));
+			assert(stl::has_single_bit(_capacity));
 
 			const auto hash = hash_function(a_key);
 			const auto idx = hash & (_capacity - 1);  // quick modulo
@@ -518,7 +518,7 @@ namespace RE
 		{
 			assert(_free > 0);
 			assert(get_entries() != nullptr);
-			assert(std::has_single_bit(_capacity));
+			assert(stl::has_single_bit(_capacity));
 			assert([&]() noexcept {
 				const auto begin = get_entries();
 				const auto end = get_entries() + _capacity;
@@ -646,7 +646,7 @@ namespace RE
 	struct BSTStaticHashMapBase
 	{
 	public:
-		static_assert(N > 0 && std::has_single_bit(N));
+		static_assert(N > 0 && stl::has_single_bit(N));
 
 		template <std::size_t S, std::size_t A>
 		struct Allocator
@@ -739,7 +739,7 @@ namespace RE
 	namespace detail
 	{
 		using _dummy_bsthashmap = BSTHashMap<int, int>;
-		static_assert(std::forward_iterator<_dummy_bsthashmap::iterator>);
+		static_assert(stl::forward_iterator<_dummy_bsthashmap::iterator>);
 	}
 
 	template <
