@@ -35,7 +35,12 @@ void OnCommonLibMessage(SKSE::Message*)
 }
 
 extern "C" __attribute__((visibility("default"))) constinit const SKSE::PluginVersionData
-    SKSEPlugin_Version{ .dataVersion = 1, .pluginVersion = 1, .pluginName = "CommonLib Test Plugin" };
+    SKSEPlugin_Version{
+        .dataVersion = 1,
+        .pluginVersion = 1,
+        .pluginName = "CommonLib Test Plugin",
+        .compatibleVersions = { 0x01000640u }
+    };
 
 extern "C" __attribute__((visibility("default"))) bool
 SKSEPlugin_Load(const SKSE::LoadInterface* loadInterface)

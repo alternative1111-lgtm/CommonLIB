@@ -59,11 +59,11 @@ struct PluginInfo {
     std::uint32_t version{ 0 };
 };
 
-/// Runtime information provided to a plugin's `SKSEPlugin_Query` export.
+/// Runtime information provided by the host to a plugin's `SKSEPlugin_Query` export.
 struct QueryInterface {
     /// CommonLibSSE Android loader version.
     std::uint32_t skseVersion{ 1 };
-    /// Runtime version, currently unspecified by the Android host.
+    /// Target SkyrimSE.exe runtime version supplied by the host.
     std::uint32_t runtimeVersion{ 0 };
     /// Editor version, currently unspecified by the Android host.
     std::uint32_t editorVersion{ 0 };
@@ -158,7 +158,7 @@ struct LoadInterface {
 class PluginLoader {
 public:
     /// Load `.so` files from the configured directory or the default Skyrim data path.
-    std::size_t LoadPlugins(std::string_view directory = {});
+    std::size_t LoadPlugins(std::string_view directory = {}, std::uint32_t runtimeVersion = 0);
 
     /// Unregister and close all currently loaded plugins.
     void UnloadPlugins();

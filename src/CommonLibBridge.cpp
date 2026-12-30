@@ -33,7 +33,7 @@ extern "C" {
 
 std::int32_t CommonLib_Initialize(const CommonLibHostConfig* config)
 {
-    if (!config || config->abi_version != 1) {
+    if (!config || config->abi_version != COMMONLIB_ABI_VERSION) {
         return -1;
     }
     std::string pluginDirectory;
@@ -45,11 +45,15 @@ std::int32_t CommonLib_Initialize(const CommonLibHostConfig* config)
         g_host = *config;
         g_callbacks = config->callbacks ? *config->callbacks : CommonLibHostCallbacks{};
         g_host.callbacks = config->callbacks ? &g_callbacks : nullptr;
+        if (config->plugin_directory && config->plugin_directory[0] != '\0') {
+            g_pluginDirectory = config->plugin_directory;
+        }
         g_initialized = true;
         pluginDirectory = g_pluginDirectory;
     }
     Log(ANDROID_LOG_INFO, "CommonLibSSE bridge initialized");
-    const auto loaded = SKSE::PluginLoader::GetSingleton().LoadPlugins(pluginDirectory);
+    const auto loaded = SKSE::PluginLoader::GetSingleton().LoadPlugins(
+        pluginDirectory, config->runtime_version);
     Log(ANDROID_LOG_INFO, ("Loaded " + std::to_string(loaded) + " SKSE plugin(s)").c_str());
     return 0;
 }
@@ -117,6 +121,22 @@ void CommonLib_Shutdown(void)
 
 std::uintptr_t CommonLibBridgeResolveOffset(const char* table, std::uint32_t id)
 {
+    CommonLibHostCallbacks callbacks{};
+    void* context = nullptr;
+    {
+        std::lock_guard lock(g_mutex);
+        if (g_initialized) {
+            callbacks = g_callbacks;
+            context = g_host.host_context;
+        }
+    }
+    if (callbacks.resolve_address) {
+        const auto resolved = callbacks.resolve_address(context, table, id);
+        if (resolved != 0) {
+            return resolved;
+        }
+    }
+
     std::lock_guard lock(g_mutex);
     const auto name = table ? table : "";
     const auto found = g_offsetTables.find(name);

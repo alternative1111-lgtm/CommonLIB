@@ -23,6 +23,23 @@ bool ValidName(const char* name, std::size_t capacity)
     return name && std::memchr(name, '\0', capacity) != nullptr && name[0] != '\0';
 }
 
+bool SupportsRuntime(const PluginVersionData& version, std::uint32_t runtimeVersion)
+{
+    if (runtimeVersion == 0) {
+        return true;
+    }
+
+    for (const auto compatibleVersion : version.compatibleVersions) {
+        if (compatibleVersion == 0) {
+            break;
+        }
+        if (compatibleVersion == runtimeVersion) {
+            return true;
+        }
+    }
+    return false;
+}
+
 }
 
 bool MessagingInterface::RegisterListener(PluginHandle listener, const char* sender,
@@ -99,7 +116,7 @@ PluginLoader& PluginLoader::GetSingleton()
     return loader;
 }
 
-std::size_t PluginLoader::LoadPlugins(std::string_view directory)
+std::size_t PluginLoader::LoadPlugins(std::string_view directory, std::uint32_t runtimeVersion)
 {
     std::lock_guard loadLock(loadMutex);
 
@@ -158,6 +175,7 @@ std::size_t PluginLoader::LoadPlugins(std::string_view directory)
 
         PluginInfo info{};
         bool metadataValid = false;
+        bool runtimeCompatible = true;
         if (const auto* version = static_cast<const PluginVersionData*>(
                 RE::Platform::GetLibrarySymbol(library, "SKSEPlugin_Version"))) {
             metadataValid = version->dataVersion == 1 && version->pluginVersion != 0 &&
@@ -165,17 +183,25 @@ std::size_t PluginLoader::LoadPlugins(std::string_view directory)
             if (metadataValid) {
                 info.name = version->pluginName;
                 info.version = version->pluginVersion;
+                runtimeCompatible = SupportsRuntime(*version, runtimeVersion);
             }
         }
         if (!metadataValid) {
             const auto query = reinterpret_cast<PluginQuery>(
                 RE::Platform::GetLibrarySymbol(library, "SKSEPlugin_Query"));
             if (query) {
-                const QueryInterface queryInterface{};
+                const QueryInterface queryInterface{ 1, runtimeVersion, 0, false };
                 info = {};
                 metadataValid = query(&queryInterface, &info) && info.infoVersion == 1 &&
                                 info.version != 0 && info.name && info.name[0] != '\0';
             }
+        }
+
+        if (metadataValid && !runtimeCompatible) {
+            LogPlugin(ANDROID_LOG_ERROR, "Plugin does not support runtime version " +
+                std::to_string(runtimeVersion) + ": " + pluginPath);
+            RE::Platform::FreeSystemLibrary(library);
+            continue;
         }
 
         const auto load = reinterpret_cast<PluginLoad>(
