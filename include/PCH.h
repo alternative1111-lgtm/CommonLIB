@@ -78,15 +78,17 @@ Type* construct_at(Type* location, Args&&... args)
 }
 
 /// NDK r25c libc++ compatibility for missing `<bit>` helpers.
-template<std::unsigned_integral Type>
+template<class Type>
 [[nodiscard]] constexpr bool has_single_bit(Type value) noexcept
 {
+    static_assert(std::is_integral_v<Type> && std::is_unsigned_v<Type>);
     return value != 0 && (value & (value - 1)) == 0;
 }
 
-template<std::unsigned_integral Type>
+template<class Type>
 [[nodiscard]] constexpr Type bit_ceil(Type value) noexcept
 {
+    static_assert(std::is_integral_v<Type> && std::is_unsigned_v<Type>);
     if (value <= 1) {
         return 1;
     }
