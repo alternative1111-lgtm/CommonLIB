@@ -5,6 +5,10 @@
 #include <sys/uio.h>
 #include <unistd.h>
 
+#if defined(__ANDROID__)
+#include <android/log.h>
+#endif
+
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
@@ -83,7 +87,11 @@ bool LoadOffsetTable(const char* path, uintptr_t imageBase,
 
         errno = 0;
         char* end = nullptr;
-        const auto offset = std::strtoull(value.c_str(), &end, 0);
+        const int base = value.size() > 2 && value[0] == '0' &&
+                                 (value[1] == 'x' || value[1] == 'X')
+                             ? 16
+                             : 10;
+        const auto offset = std::strtoull(value.c_str(), &end, base);
         if (errno == ERANGE || end == value.c_str() || *end != '\0' ||
             offset > std::numeric_limits<uintptr_t>::max() - imageBase) {
             return false;
@@ -155,10 +163,15 @@ uint32_t WriteMemory(void* context, uintptr_t address, const void* source, size_
 void OnLog(void* context, int priority, const char* message)
 {
     const auto* host = static_cast<const LazyJITHostContext*>(context);
+#if defined(__ANDROID__)
+    __android_log_write(priority, host && host->logTag ? host->logTag : "LazyJIT",
+                        message ? message : "");
+#else
     std::fprintf(
         stderr, "[%s:%d] %s\n",
         host && host->logTag ? host->logTag : "LazyJIT",
         priority, message ? message : "");
+#endif
 }
 
 template <typename Function>
@@ -167,14 +180,40 @@ Function ResolveSymbol(void* library, const char* name)
     return reinterpret_cast<Function>(dlsym(library, name));
 }
 
+bool ParseRuntimeVersion(const char* text, uint32_t* runtimeVersion)
+{
+    if (!text || !*text || !runtimeVersion || *text == '-') {
+        return false;
+    }
+    errno = 0;
+    char* end = nullptr;
+    const auto parsed = std::strtoul(text, &end, 0);
+    if (errno == ERANGE || end == text || *end != '\0' ||
+        parsed > std::numeric_limits<uint32_t>::max()) {
+        return false;
+    }
+    *runtimeVersion = static_cast<uint32_t>(parsed);
+    return true;
 }
 
-int main()
+}
+
+int main(int argc, char** argv)
 {
-    static const char targetModule[] = "SkyrimSE";
-    static const char pluginDirectory[] =
-        "/sdcard/Android/data/com.bethesda.skyrim/files/SKSE/Plugins";
-    static const char offsetTableName[] = "SkyrimSE";
+    if (argc != 5) {
+        std::fprintf(stderr,
+            "Usage: %s <plugin-directory> <runtime-version> <module-name> <offset-file>\n",
+            argc > 0 ? argv[0] : "LazyJITHost");
+        return 2;
+    }
+    const char* pluginDirectory = argv[1];
+    const char* targetModule = argv[3];
+    const char* offsetTableName = targetModule;
+    uint32_t runtimeVersion = 0;
+    if (!ParseRuntimeVersion(argv[2], &runtimeVersion) || runtimeVersion == 0) {
+        std::fprintf(stderr, "Invalid runtime version: %s\n", argv[2]);
+        return 2;
+    }
 
     LazyJITHostContext host{
         .imageBase = FindModuleBase(targetModule),
@@ -197,8 +236,6 @@ int main()
 
     auto initialize = ResolveSymbol<int32_t (*)(const CommonLibHostConfig*)>(
         commonLib, "CommonLib_Initialize");
-    auto setPluginDirectory = ResolveSymbol<int32_t (*)(const char*)>(
-        commonLib, "CommonLib_SetPluginDirectory");
     auto registerOffsetTable = ResolveSymbol<int32_t (*)(const char*, const uintptr_t*, size_t)>(
         commonLib, "CommonLib_RegisterOffsetTable");
     auto dispatchEvent = ResolveSymbol<int32_t (*)(uint32_t, const void*, size_t)>(
@@ -225,14 +262,12 @@ int main()
         .host_context = &host,
         .callbacks = &callbacks,
         .plugin_directory = pluginDirectory,
-        .runtime_version = 0x01000640u
+        .runtime_version = runtimeVersion
     };
 
-    // One hexadecimal or decimal relative address per ID, with # comments allowed.
-    const std::string offsetPath = std::string(pluginDirectory) + "/SkyrimSE.offsets";
     std::vector<uintptr_t> addresses;
-    if (!LoadOffsetTable(offsetPath.c_str(), host.imageBase, &addresses)) {
-        std::fprintf(stderr, "Unable to load offset table: %s\n", offsetPath.c_str());
+    if (!LoadOffsetTable(argv[4], host.imageBase, &addresses)) {
+        std::fprintf(stderr, "Unable to load offset table: %s\n", argv[4]);
         dlclose(commonLib);
         return 1;
     }
@@ -242,11 +277,6 @@ int main()
     if (registerOffsetTable(offsetTableName, addresses.data(), addresses.size()) != 0) {
         dlclose(commonLib);
         return 1;
-    }
-
-    // This call is optional with ABI v2. It demonstrates the compatibility API.
-    if (setPluginDirectory) {
-        (void)setPluginDirectory(pluginDirectory);
     }
 
     if (initialize(&config) != 0) {

@@ -49,6 +49,14 @@ target_compile_options(TestPlugin PRIVATE
 )
 target_link_libraries(TestPlugin PRIVATE CommonLibSSE)
 
+add_library(LazyJITHostBridge OBJECT host_bridge/LazyJITHost.cpp)
+target_include_directories(LazyJITHostBridge PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_compile_options(LazyJITHostBridge PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+)
+
 if(ANDROID)
     target_link_libraries(CommonLibSSE PRIVATE log dl)
 else()
