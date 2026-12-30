@@ -23,15 +23,16 @@ The standalone integration example is `examples/LazyJITHostIntegration.cpp`.
 
 The wrapper registers its offset table before initialization so plugins can resolve offsets
 inside `SKSEPlugin_Load`. Its `process_vm_readv`/`process_vm_writev` callbacks demonstrate
-same-process memory access. `InstallHook` is deliberately an unsupported adapter stub: a
-production APK must replace it with a validated ARM64 hook/trampoline implementation.
+same-process memory access. `InstallHook` delegates to the optional
+`LazyJIT_InstallArm64Hook` export; without that host function, hook requests fail explicitly.
 
 ## Next-session action plan
 
 1. Complete host-driven initialization and the integration wrapper (done).
 2. Discover the loaded ELF module and load/register relative offsets before initialization
-   (done). Implement the final hook callback using the Lazy JIT APK's approved executable
-   memory/trampoline API; that host-specific interface is not present in this repository.
+   (done). The wrapper now delegates hook installation to the optional host export
+   `LazyJIT_InstallArm64Hook`; the APK must provide its approved executable-memory/
+   trampoline implementation for requests to succeed.
 3. Validate `compatibleVersions` against the supplied runtime (done for nonzero runtimes).
 4. Run and publish Android NDK r25c CI artifacts (done for the current host-integration
    implementation; both ARM64 shared libraries were verified and uploaded).

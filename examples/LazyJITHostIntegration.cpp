@@ -18,9 +18,14 @@
 
 namespace {
 
+using LazyJITHookInstaller = uint32_t (*)(void* context, uintptr_t target,
+                                          uintptr_t replacement, uintptr_t* original);
+
 struct LazyJITHostContext {
     uintptr_t imageBase;
     const char* logTag;
+    LazyJITHookInstaller installArm64Hook;
+    void* hookContext;
     std::unordered_map<std::string, std::vector<uintptr_t>> offsetTables;
 };
 
@@ -108,18 +113,13 @@ uintptr_t ResolveAddress(void* context, const char* table, uint32_t id)
 uint32_t InstallHook(void* context, uintptr_t target,
                      uintptr_t replacement, uintptr_t* original)
 {
-    (void)context;
-    if (!target || !replacement) {
+    const auto* host = static_cast<const LazyJITHostContext*>(context);
+    if (!host || !host->installArm64Hook || !target || !replacement) {
+        std::fprintf(stderr, "Lazy JIT ARM64 hook installer is unavailable\n");
         return 0;
     }
 
-    // Adapter point only: this example deliberately cannot install an ARM64 hook.
-    // Production hosts must replace this with their validated trampoline/patch implementation
-    // and return success only after saving the original entry and installing the patch.
-    if (original) {
-        *original = 0;
-    }
-    return 0;
+    return host->installArm64Hook(host->hookContext, target, replacement, original);
 }
 
 uint32_t ReadMemory(void* context, uintptr_t address, void* destination, size_t size)
@@ -179,6 +179,9 @@ int main()
     LazyJITHostContext host{
         .imageBase = FindModuleBase(targetModule),
         .logTag = "LazyJITHost",
+        .installArm64Hook = ResolveSymbol<LazyJITHookInstaller>(
+            RTLD_DEFAULT, "LazyJIT_InstallArm64Hook"),
+        .hookContext = nullptr,
         .offsetTables = {}
     };
     if (host.imageBase == 0) {
