@@ -23,8 +23,8 @@ Plugins must be built with the same Android NDK and C++ ABI as CommonLibSSE. The
 1. Load `libCommonLibSSE.so`.
 2. Supply `resolve_address`, `install_hook`, `read_memory`, `write_memory`, and `on_log`.
 3. Pass the host-owned plugin directory and target `SkyrimSE.exe` runtime version in `CommonLibHostConfig.plugin_directory` and `CommonLibHostConfig.runtime_version`.
-4. Call `CommonLib_Initialize`; `abi_version` must equal `COMMONLIB_ABI_VERSION` (2). `CommonLib_SetPluginDirectory` remains a compatibility helper and must be called before initialization.
-5. Register named offset arrays with `CommonLib_RegisterOffsetTable` before initialization, because plugin loading begins during `CommonLib_Initialize`.
+4. Register named offset arrays with `CommonLib_RegisterOffsetTable` before initialization, because plugin loading begins during `CommonLib_Initialize`.
+5. Call `CommonLib_Initialize`; `abi_version` must equal `COMMONLIB_ABI_VERSION` (2). `CommonLib_SetPluginDirectory` remains a compatibility helper and must be called before initialization and registration.
 6. Initialization scans `/sdcard/Android/data/com.bethesda.skyrim/files/SKSE/Plugins` by default; each valid plugin gets a `LoadInterface` and can register lifecycle listeners.
 7. Dispatch host-neutral events with `CommonLib_DispatchEvent` using `CommonLibEventType` values such as `COMMONLIB_EVENT_DATA_LOADED` and `COMMONLIB_EVENT_POST_LOAD_GAME`.
 8. Call `CommonLib_Shutdown` during library unload to unregister listeners and close plugins.
