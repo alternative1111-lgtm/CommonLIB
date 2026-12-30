@@ -33,5 +33,5 @@ production APK must replace it with a validated ARM64 hook/trampoline implementa
    (done). Implement the final hook callback using the Lazy JIT APK's approved executable
    memory/trampoline API; that host-specific interface is not present in this repository.
 3. Validate `compatibleVersions` against the supplied runtime (done for nonzero runtimes).
-4. Run and publish Android NDK r25c CI artifacts (verified on the prior ABI-v2 commit;
-   rerun CI for subsequent changes).
+4. Run and publish Android NDK r25c CI artifacts (done for the current host-integration
+   implementation; both ARM64 shared libraries were verified and uploaded).
