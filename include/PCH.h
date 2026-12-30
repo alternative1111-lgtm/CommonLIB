@@ -177,14 +177,63 @@ template<class To, class From>
 
 /// Atomic reference wrapper accepting the volatile engine fields used upstream.
 template<class T>
-class atomic_ref : public std::atomic_ref<T> {
-    using Base = std::atomic_ref<T>;
-
+class atomic_ref {
 public:
-    explicit atomic_ref(volatile T& object) noexcept : Base(const_cast<T&>(object)) {}
-    using Base::operator=;
-    using Base::compare_exchange_weak;
-    operator T() const noexcept { return this->load(); }
+    static_assert(std::is_integral_v<T>, "engine atomic_ref fields must be integral");
+
+    explicit atomic_ref(volatile T& object) noexcept : object(std::addressof(object)) {}
+
+    [[nodiscard]] T load(std::memory_order order = std::memory_order_seq_cst) const noexcept
+    {
+        return __atomic_load_n(object, builtin_order(order));
+    }
+
+    void store(T desired, std::memory_order order = std::memory_order_seq_cst) noexcept
+    {
+        __atomic_store_n(object, desired, builtin_order(order));
+    }
+
+    T exchange(T desired, std::memory_order order = std::memory_order_seq_cst) noexcept
+    {
+        return __atomic_exchange_n(object, desired, builtin_order(order));
+    }
+
+    bool compare_exchange_weak(T& expected, T desired,
+                               std::memory_order success = std::memory_order_seq_cst,
+                               std::memory_order failure = std::memory_order_seq_cst) noexcept
+    {
+        return __atomic_compare_exchange_n(object, &expected, desired, true,
+                                           builtin_order(success), builtin_order(failure));
+    }
+
+    T operator=(T desired) noexcept
+    {
+        store(desired);
+        return desired;
+    }
+
+    T operator++() noexcept { return __atomic_add_fetch(object, T{1}, __ATOMIC_SEQ_CST); }
+    T operator++(int) noexcept { return __atomic_fetch_add(object, T{1}, __ATOMIC_SEQ_CST); }
+    T operator--() noexcept { return __atomic_sub_fetch(object, T{1}, __ATOMIC_SEQ_CST); }
+    T operator--(int) noexcept { return __atomic_fetch_sub(object, T{1}, __ATOMIC_SEQ_CST); }
+
+    operator T() const noexcept { return load(); }
+
+private:
+    static constexpr int builtin_order(std::memory_order order) noexcept
+    {
+        switch (order) {
+        case std::memory_order_relaxed: return __ATOMIC_RELAXED;
+        case std::memory_order_consume: return __ATOMIC_CONSUME;
+        case std::memory_order_acquire: return __ATOMIC_ACQUIRE;
+        case std::memory_order_release: return __ATOMIC_RELEASE;
+        case std::memory_order_acq_rel: return __ATOMIC_ACQ_REL;
+        case std::memory_order_seq_cst: return __ATOMIC_SEQ_CST;
+        }
+        return __ATOMIC_SEQ_CST;
+    }
+
+    volatile T* object;
 };
 
 /// Report a fatal engine-allocation failure without depending on Windows logging.
