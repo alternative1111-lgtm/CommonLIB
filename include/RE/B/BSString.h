@@ -2,6 +2,9 @@
 
 /// Ported by patcher.py: Android ARM64; Windows layout preserved.
 
+#include <strings.h>
+#include <wchar.h>
+
 #include "RE/M/MemoryManager.h"
 
 namespace RE
@@ -219,9 +222,8 @@ namespace RE
 		TES_HEAP_REDEFINE_NEW();
 
 	private:
-		[[nodiscard]] static int stricmp(const char* a_lhs, const char* a_rhs) { return _stricmp(a_lhs, a_rhs); }
-
-		[[nodiscard]] static int stricmp(const wchar_t* a_lhs, const wchar_t* a_rhs) { return _wcsicmp(a_lhs, a_rhs); }
+		[[nodiscard]] static int stricmp(const char* a_lhs, const char* a_rhs) { return ::strcasecmp(a_lhs, a_rhs); }
+		[[nodiscard]] static int stricmp(const wchar_t* a_lhs, const wchar_t* a_rhs) { return ::wcscasecmp(a_lhs, a_rhs); }
 
 		[[nodiscard]] pointer allocate(std::uint32_t a_num) { return allocator_type::allocate(a_num); }
 

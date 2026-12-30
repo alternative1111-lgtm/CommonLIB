@@ -5,9 +5,10 @@
 - `RE::Platform` owns Android process and OS boundaries: `mprotect`, `dlopen`, `dlsym`, `dlclose`, logcat, and Android directories.
 - `RE::Arch` owns ELF module discovery and ARM64 patch primitives.
 - `REL::ID` and `REL::Relocation` resolve engine offsets through `CommonLibBridge`.
-- `SKSE::Trampoline` allocates ARM64 trampoline storage.
+- `SKSE::PluginLoader` scans the configured plugin directory, validates SKSE metadata, loads each plugin, and exposes the messaging interface. `SKSE::Trampoline` allocates ARM64 trampoline storage.
 - `REX::W32` provides Win32 scalar and handle compatibility for ported headers.
 - `CommonLibBridge` is the only C ABI boundary. It owns callback state and offset tables.
+- `libTestPlugin.so` compiles selected patched engine headers, instantiates their key types, and links against `libCommonLibSSE.so`.
 
 ## ABI layout
 
@@ -15,11 +16,19 @@ Keep Windows x64 `sizeof`, member offsets, enums, and `static_assert` checks unc
 
 `CommonLibHostCallbacks` and `CommonLibHostConfig` use fixed primitive types and a single `extern "C"` ABI version field. Host callbacks never receive C++ types. Rebuild both sides when `abi_version` changes.
 
+Plugins must be built with the same Android NDK and C++ ABI as CommonLibSSE. They export a version-data object named `SKSEPlugin_Version` (or legacy `SKSEPlugin_Query`) and `SKSEPlugin_Load`. `RE::ABI::GetWin64VTableSlot` only performs a raw lookup; Android virtual calls require ABI-audited thunks.
+
 ## Host integration
 
 1. Load `libCommonLibSSE.so`.
 2. Supply `resolve_address`, `install_hook`, `read_memory`, `write_memory`, and `on_log`.
-3. Call `CommonLib_Initialize`.
-4. Register named offset arrays with `CommonLib_RegisterOffsetTable`.
-5. Dispatch host-neutral events with `CommonLib_DispatchEvent`.
-6. Call `CommonLib_Shutdown` during library unload.
+3. Optionally call `CommonLib_SetPluginDirectory` before initialization; null/empty selects the default directory.
+4. Call `CommonLib_Initialize`.
+5. Register named offset arrays with `CommonLib_RegisterOffsetTable`.
+6. Initialization scans `/sdcard/Android/data/com.bethesda.skyrim/files/SKSE/Plugins` by default; each valid plugin gets a `LoadInterface` and can register lifecycle listeners.
+7. Dispatch host-neutral events with `CommonLib_DispatchEvent` using `CommonLibEventType` values such as `COMMONLIB_EVENT_DATA_LOADED` and `COMMONLIB_EVENT_POST_LOAD_GAME`.
+8. Call `CommonLib_Shutdown` during library unload to unregister listeners and close plugins.
+
+## Plugin integration build
+
+The Android CI build produces `libCommonLibSSE.so` and `libTestPlugin.so` with NDK r25c, API 29, and C++20. Install the core library where the host linker can resolve it and place plugin `.so` files under the configured `SKSE/Plugins` directory.

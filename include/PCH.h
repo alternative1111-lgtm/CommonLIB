@@ -7,21 +7,227 @@
 #include <cstdio>
 inline constexpr int ANDROID_LOG_DEBUG = 3;
 inline constexpr int ANDROID_LOG_INFO = 4;
+inline constexpr int ANDROID_LOG_ERROR = 6;
 #endif
 #include <dlfcn.h>
 #include <link.h>
+#include <strings.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cassert>
+#include <cmath>
+#include <compare>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <cwchar>
+#include <cstdlib>
+#include <cstdio>
+#include <iterator>
 #include <limits>
+#include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <vector>
+
+#include "REX/W32/BASE.h"
+
+namespace stl {
+
+/// Compact enum wrapper used by CommonLibSSE's public engine structures.
+template<class Enum, class Underlying = std::underlying_type_t<Enum>>
+class enumeration {
+public:
+    using enum_type = Enum;
+    using underlying_type = Underlying;
+
+    constexpr enumeration() noexcept = default;
+    constexpr enumeration(Enum value) noexcept : value(static_cast<Underlying>(value)) {}
+    constexpr enumeration(Underlying value) noexcept : value(value) {}
+
+    [[nodiscard]] constexpr Enum get() const noexcept { return static_cast<Enum>(value); }
+    [[nodiscard]] constexpr Underlying underlying() const noexcept { return value; }
+    [[nodiscard]] constexpr Enum operator*() const noexcept { return get(); }
+    [[nodiscard]] constexpr explicit operator bool() const noexcept { return value != 0; }
+    template<class... Values>
+    constexpr enumeration& set(Values... values) noexcept
+        requires(std::same_as<Values, Enum>&&...)
+    {
+        value |= (static_cast<Underlying>(values) | ...);
+        return *this;
+    }
+    template<class... Values>
+    constexpr enumeration& reset(Values... values) noexcept
+        requires(std::same_as<Values, Enum>&&...)
+    {
+        value &= ~(static_cast<Underlying>(values) | ...);
+        return *this;
+    }
+    template<class... Values>
+    [[nodiscard]] constexpr bool any(Values... values) const noexcept
+        requires(std::same_as<Values, Enum>&&...)
+    {
+        return (value & (static_cast<Underlying>(values) | ...)) != 0;
+    }
+    template<class... Values>
+    [[nodiscard]] constexpr bool all(Values... values) const noexcept
+        requires(std::same_as<Values, Enum>&&...)
+    {
+        const auto mask = (static_cast<Underlying>(values) | ...);
+        return (value & mask) == mask;
+    }
+    template<class... Values>
+    [[nodiscard]] constexpr bool none(Values... values) const noexcept
+        requires(std::same_as<Values, Enum>&&...)
+    {
+        return !any(values...);
+    }
+    constexpr enumeration& operator=(Enum rhs) noexcept
+    {
+        value = static_cast<Underlying>(rhs);
+        return *this;
+    }
+
+private:
+    Underlying value{};
+};
+
+template<class Enum, class Underlying>
+[[nodiscard]] constexpr enumeration<Enum, Underlying> operator|(
+    enumeration<Enum, Underlying> lhs, enumeration<Enum, Underlying> rhs) noexcept
+{
+    return static_cast<Enum>(lhs.underlying() | rhs.underlying());
+}
+
+template<class Enum, class Underlying>
+[[nodiscard]] constexpr enumeration<Enum, Underlying> operator&(
+    enumeration<Enum, Underlying> lhs, enumeration<Enum, Underlying> rhs) noexcept
+{
+    return static_cast<Enum>(lhs.underlying() & rhs.underlying());
+}
+
+template<class Enum, class Underlying>
+constexpr enumeration<Enum, Underlying>& operator|=(
+    enumeration<Enum, Underlying>& lhs, Enum rhs) noexcept
+{
+    lhs = static_cast<Enum>(lhs.underlying() | static_cast<Underlying>(rhs));
+    return lhs;
+}
+
+/// Scope guard used by upstream RE container implementations.
+template<class Function>
+class scope_exit {
+public:
+    explicit scope_exit(Function function) : function(std::move(function)) {}
+    scope_exit(const scope_exit&) = delete;
+    scope_exit& operator=(const scope_exit&) = delete;
+    ~scope_exit() { if (active) function(); }
+    void release() noexcept { active = false; }
+
+private:
+    Function function;
+    bool active{ true };
+};
+
+template<class Function>
+scope_exit(Function) -> scope_exit<Function>;
+
+template<class CharT>
+using basic_zstring = std::basic_string_view<CharT>;
+using zstring = basic_zstring<char>;
+using zwstring = basic_zstring<wchar_t>;
+template<class T>
+using observer = T;
+
+template<class T>
+struct ssizeof {
+    static constexpr std::ptrdiff_t value = static_cast<std::ptrdiff_t>(sizeof(T));
+    constexpr operator std::ptrdiff_t() const noexcept { return value; }
+    constexpr std::ptrdiff_t operator()() const noexcept { return value; }
+};
+template<class T>
+inline constexpr std::ptrdiff_t ssizeof_v = ssizeof<T>::value;
+
+template<class To, class From>
+[[nodiscard]] auto adjust_pointer(From* pointer, std::ptrdiff_t adjustment) noexcept
+{
+    const auto address = pointer ? reinterpret_cast<std::uintptr_t>(pointer) + adjustment : 0;
+    if constexpr (std::is_const_v<From> && std::is_volatile_v<From>) {
+        return reinterpret_cast<std::add_cv_t<To>*>(address);
+    } else if constexpr (std::is_const_v<From>) {
+        return reinterpret_cast<std::add_const_t<To>*>(address);
+    } else if constexpr (std::is_volatile_v<From>) {
+        return reinterpret_cast<std::add_volatile_t<To>*>(address);
+    } else {
+        return reinterpret_cast<To*>(address);
+    }
+}
+
+/// Atomic reference wrapper accepting the volatile engine fields used upstream.
+template<class T>
+class atomic_ref : public std::atomic_ref<T> {
+    using Base = std::atomic_ref<T>;
+
+public:
+    explicit atomic_ref(volatile T& object) noexcept : Base(const_cast<T&>(object)) {}
+    using Base::operator=;
+    using Base::compare_exchange_weak;
+    operator T() const noexcept { return this->load(); }
+};
+
+/// Report a fatal engine-allocation failure without depending on Windows logging.
+[[noreturn]] inline void report_and_fail(std::string_view message)
+{
+    std::fprintf(stderr, "CommonLibSSE: %.*s\n", static_cast<int>(message.size()), message.data());
+    std::abort();
+}
+
+}
+
+namespace WinAPI {
+
+/// Windows x64 critical-section layout used by the preserved engine structures.
+struct CRITICAL_SECTION {
+    void* debugInfo;
+    std::int32_t lockCount;
+    std::int32_t recursionCount;
+    void* owningThread;
+    void* lockSemaphore;
+    std::uintptr_t spinCount;
+};
+static_assert(sizeof(CRITICAL_SECTION) == 0x28);
+
+inline constexpr std::uint32_t MEM_RELEASE = 0x8000;
+int VirtualFree(void* address, std::size_t size, std::uint32_t freeType);
+
+}
+
+namespace RE {
+namespace stl = ::stl;
+namespace WinAPI = ::WinAPI;
+using namespace std::literals;
+}
+
+namespace REL {
+namespace stl = ::stl;
+namespace WinAPI = ::WinAPI;
+using namespace std::literals;
+}
+
+#include "REL/Relocation.h"
+#include "RE/B/BSCoreTypes.h"
+#include "RE/Offsets.h"
+#include "RE/Offsets_NiRTTI.h"
+#include "RE/Offsets_RTTI.h"

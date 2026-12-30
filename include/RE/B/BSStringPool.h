@@ -51,21 +51,17 @@ namespace RE
 				} while (!flags.compare_exchange_weak(expected, static_cast<std::uint16_t>(expected + 1)));
 			}
 
-			[[nodiscard]] constexpr std::uint16_t crc() const noexcept { return _crc; }
+			[[nodiscard]] std::uint16_t crc() const noexcept { return _crc; }
 
 			template <class T>
-			[[nodiscard]] const T* data() const noexcept;
-
-			template <>
-			[[nodiscard]] inline const char* data<char>() const noexcept
+			[[nodiscard]] const T* data() const noexcept
 			{
-				return u8();
-			}
-
-			template <>
-			[[nodiscard]] inline const wchar_t* data<wchar_t>() const noexcept
-			{
-				return u16();
+				static_assert(std::is_same_v<T, char> || std::is_same_v<T, wchar_t>);
+				if constexpr (std::is_same_v<T, char>) {
+					return u8();
+				} else {
+					return u16();
+				}
 			}
 
 			[[nodiscard]] constexpr std::uint32_t length() const noexcept { return _length & kLengthMask; }

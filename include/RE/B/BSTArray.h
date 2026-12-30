@@ -119,7 +119,7 @@ namespace RE
 		[[nodiscard]] constexpr void*       data() noexcept { return _data; }
 		[[nodiscard]] constexpr const void* data() const noexcept { return _data; }
 
-		[[nodiscard]] constexpr size_type capacity() const noexcept { return _capacity; }
+		[[nodiscard]] constexpr size_type capacity() const noexcept { return static_cast<size_type>(_capacity); }
 
 	protected:
 		inline void* allocate(std::size_t a_size)
@@ -144,7 +144,7 @@ namespace RE
 	private:
 		// members
 		void*         _data{ nullptr };  // 00
-		std::uint32_t _capacity{ 0 };    // 08
+		std::uint64_t _capacity{ 0 };    // 08; reserve Windows x64 tail padding on Android
 	};
 	static_assert(sizeof(BSTArrayHeapAllocator) == 0x10);
 
@@ -372,7 +372,7 @@ namespace RE
 		// members
 		ScrapHeap* _allocator{ nullptr };  // 00
 		void*      _data{ nullptr };       // 08
-		size_type  _capacity{ 0 };         // 10
+		std::uint64_t _capacity{ 0 };     // 10; reserve Windows x64 tail padding on Android
 	};
 	static_assert(sizeof(BSScrapArrayAllocator) == 0x18);
 

@@ -9,6 +9,19 @@ extern "C" {
 
 #define COMMONLIB_API __attribute__((visibility("default")))
 
+/// Host-neutral SKSE lifecycle messages accepted by CommonLib_DispatchEvent.
+typedef enum CommonLibEventType {
+    COMMONLIB_EVENT_POST_LOAD = 0,
+    COMMONLIB_EVENT_POST_POST_LOAD,
+    COMMONLIB_EVENT_PRE_LOAD_GAME,
+    COMMONLIB_EVENT_POST_LOAD_GAME,
+    COMMONLIB_EVENT_SAVE_GAME,
+    COMMONLIB_EVENT_DELETE_GAME,
+    COMMONLIB_EVENT_INPUT_LOADED,
+    COMMONLIB_EVENT_NEW_GAME,
+    COMMONLIB_EVENT_DATA_LOADED
+} CommonLibEventType;
+
 /// ABI callbacks supplied by the external Android host loader.
 typedef struct CommonLibHostCallbacks {
     /// Resolve a symbol/table ID to an absolute address.
@@ -39,6 +52,9 @@ typedef struct CommonLibHostConfig {
 /// Initialize CommonLibSSE and retain host callbacks.
 COMMONLIB_API int32_t CommonLib_Initialize(const CommonLibHostConfig* config);
 
+/// Select the plugin directory before initialization; null or empty uses the default path.
+COMMONLIB_API int32_t CommonLib_SetPluginDirectory(const char* directory);
+
 /// Register an offset table used by REL::ID; entries are table[id].
 COMMONLIB_API int32_t CommonLib_RegisterOffsetTable(const char* table,
                                                          const uintptr_t* entries,
@@ -51,6 +67,9 @@ COMMONLIB_API int32_t CommonLib_DispatchEvent(uint32_t event_type,
 
 /// Release callbacks and dispatchers held by CommonLibSSE.
 COMMONLIB_API void CommonLib_Shutdown(void);
+
+/// Internal C ABI used by REL::ID and linked plugins to resolve registered offsets.
+COMMONLIB_API uintptr_t CommonLibBridgeResolveOffset(const char* table, uint32_t id);
 
 #if defined(__cplusplus)
 }

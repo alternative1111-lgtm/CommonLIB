@@ -2,6 +2,9 @@
 
 /// Ported by patcher.py: Android ARM64; Windows layout preserved.
 
+#include <strings.h>
+#include <wchar.h>
+
 #include "RE/B/BSStringPool.h"
 #include "RE/C/CRC.h"
 
@@ -10,7 +13,7 @@ namespace RE
 	namespace detail
 	{
 		template <class CharT>
-		class BSFixedString
+		class __attribute__((visibility("default"))) BSFixedString
 		{
 		public:
 			using size_type = std::uint32_t;
@@ -138,7 +141,7 @@ namespace RE
 
 			[[nodiscard]] inline friend bool operator==(const BSFixedString& a_lhs, const BSFixedString& a_rhs) noexcept
 			{
-				return a_lhs._data == a_rhs._data || a_lhs.empty() && a_rhs.empty();
+				return a_lhs._data == a_rhs._data || (a_lhs.empty() && a_rhs.empty());
 			}
 
 			[[nodiscard]] inline friend bool operator!=(const BSFixedString& a_lhs, const BSFixedString& a_rhs) noexcept { return !(a_lhs == a_rhs); }
@@ -166,12 +169,12 @@ namespace RE
 		private:
 			[[nodiscard]] static inline int strncmp(const char* a_lhs, const char* a_rhs, std::size_t a_length)
 			{
-				return _strnicmp(a_lhs, a_rhs, a_length);
+				return ::strncasecmp(a_lhs, a_rhs, a_length);
 			}
 
 			[[nodiscard]] static inline int strncmp(const wchar_t* a_lhs, const wchar_t* a_rhs, std::size_t a_length)
 			{
-				return _wcsnicmp(a_lhs, a_rhs, a_length);
+				return ::wcsncasecmp(a_lhs, a_rhs, a_length);
 			}
 
 			inline BSFixedString* ctor(const char* a_data) { return ctor8(a_data); }

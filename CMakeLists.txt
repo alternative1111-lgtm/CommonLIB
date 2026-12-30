@@ -6,14 +6,13 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64" AND NOT ANDROID_ABI STREQUAL "arm64-v8a")
-    # The library is ARM64-first; allow an explicit native host build for API smoke tests.
-endif()
-
-file(GLOB_RECURSE COMMONLIB_PLATFORM_SOURCES CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
-
-add_library(CommonLibSSE SHARED ${COMMONLIB_PLATFORM_SOURCES})
+add_library(CommonLibSSE SHARED
+    src/CommonLibBridge.cpp
+    src/RE/B/BSFixedString.cpp
+    src/RE/Arch/ARM64Arch.cpp
+    src/RE/Platform/AndroidPlatform.cpp
+    src/SKSE/PluginLoader.cpp
+)
 set_target_properties(CommonLibSSE PROPERTIES
     OUTPUT_NAME "CommonLibSSE"
     CXX_VISIBILITY_PRESET hidden
@@ -33,6 +32,23 @@ target_compile_options(CommonLibSSE PRIVATE
 
 target_compile_options(CommonLibSSE PRIVATE "-include${CMAKE_CURRENT_SOURCE_DIR}/include/PCH.h")
 
+add_library(TestPlugin SHARED src/TestPlugin/TestPlugin.cpp)
+set_target_properties(TestPlugin PROPERTIES
+    OUTPUT_NAME "TestPlugin"
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN YES
+)
+target_include_directories(TestPlugin PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_compile_options(TestPlugin PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -ffunction-sections
+    -fdata-sections
+    "-include${CMAKE_CURRENT_SOURCE_DIR}/include/PCH.h"
+)
+target_link_libraries(TestPlugin PRIVATE CommonLibSSE)
+
 if(ANDROID)
     target_link_libraries(CommonLibSSE PRIVATE log dl)
 else()
@@ -47,4 +63,8 @@ endif()
 install(TARGETS CommonLibSSE
     LIBRARY DESTINATION lib
     ARCHIVE DESTINATION lib
+)
+
+install(TARGETS TestPlugin
+    LIBRARY DESTINATION lib/SKSE/Plugins
 )

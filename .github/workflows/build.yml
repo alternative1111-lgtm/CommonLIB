@@ -42,12 +42,16 @@ jobs:
       - name: Verify artifact
         run: |
           test -f build/libCommonLibSSE.so
+          test -f build/libTestPlugin.so
           file build/libCommonLibSSE.so
+          file build/libTestPlugin.so
 
-      - name: Upload Android ARM64 library
+      - name: Upload Android ARM64 binaries
         uses: actions/upload-artifact@v4
         with:
-          name: libCommonLibSSE-android-arm64
-          path: build/libCommonLibSSE.so
+          name: commonlibsse-android-arm64
+          path: |
+            build/libCommonLibSSE.so
+            build/libTestPlugin.so
           if-no-files-found: error
           retention-days: 30
