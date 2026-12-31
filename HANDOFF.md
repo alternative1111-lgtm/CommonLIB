@@ -5,6 +5,10 @@
 The Android CI workflow builds `libCommonLibSSE.so` and `libTestPlugin.so` with NDK r25c,
 API 29, arm64-v8a, C++20, and `c++_shared`. Local host-toolchain builds are available,
 while a successful Android r25c artifact build still requires CI or a local NDK.
+The current branch tip has passed the host Release build and all three CTest cases,
+but has not been built with NDK r25c: the latest GitHub Actions run is
+`action_required` on an earlier commit, and downloading the NDK locally was blocked
+by DNS resolution for `dl.google.com`.
 
 ## Step 1: Host initialization ABI
 
