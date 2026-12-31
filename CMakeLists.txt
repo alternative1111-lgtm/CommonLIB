@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.19)
 
 project(CommonLibSSE-Android LANGUAGES CXX)
 
+include(CTest)
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -56,6 +58,18 @@ target_compile_options(LazyJITHostBridge PRIVATE
     -Wextra
     -Wpedantic
 )
+
+if(BUILD_TESTING)
+    add_executable(TrampolineAllocatorTest tests/TrampolineAllocatorTest.cpp)
+    target_include_directories(TrampolineAllocatorTest PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_compile_options(TrampolineAllocatorTest PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME TrampolineAllocatorTest COMMAND TrampolineAllocatorTest)
+
+    add_executable(Win64VTableThunkTest tests/Win64VTableThunkTest.cpp)
+    target_include_directories(Win64VTableThunkTest PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_compile_options(Win64VTableThunkTest PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME Win64VTableThunkTest COMMAND Win64VTableThunkTest)
+endif()
 
 if(ANDROID)
     target_link_libraries(CommonLibSSE PRIVATE log dl)

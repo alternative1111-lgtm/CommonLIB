@@ -28,13 +28,23 @@ inside `SKSEPlugin_Load`. Its `process_vm_readv`/`process_vm_writev` callbacks d
 same-process memory access. `InstallHook` delegates to the optional
 `LazyJIT_InstallArm64Hook` export; without that host function, hook requests fail explicitly.
 
-## Next-session action plan
+## Step 2: ARM64 trampoline and Win64 call bridge
 
-1. Complete host-driven initialization and the integration wrapper (done).
-2. Discover the loaded ELF module and load/register relative offsets before initialization
-   (done). The wrapper now delegates hook installation to the optional host export
-   `LazyJIT_InstallArm64Hook`; the APK must provide its approved executable-memory/
-   trampoline implementation for requests to succeed.
-3. Validate `compatibleVersions` against the supplied runtime (done for nonzero runtimes).
-4. Run and publish Android NDK r25c CI artifacts (done for the current host-integration
-   implementation; both ARM64 shared libraries were verified and uploaded).
+`SKSE::Trampoline` now allocates from caller-owned code memory with checked alignment and
+bounds, and emits an AArch64 absolute branch island. The caller still owns executable-memory
+permissions, entry patching, and relocation of any overwritten instructions. The Win64 vtable
+helper bounds-checks slots and maps the first four integer/pointer arguments through the
+host-supplied `Win64CallThunk`. The APK must provide the JIT backend; floating-point and stack
+arguments remain outside this minimal bridge.
+
+## Vertical-slice MVP plan
+
+1. Host config and Lazy JIT bridge: complete. The bridge takes host paths/runtime as
+   inputs and registers offsets before plugin initialization.
+2. ARM64 trampoline and Win64 calling-convention bridge: CommonLib primitives are in
+   place and unit-tested. A real host run still requires the APK's JIT-specific thunk
+   implementation and executable-memory hook adapter.
+3. Minimal `RE` engine slice: pending. Keep scope to `BSFixedString`, `TESForm`,
+   `TESObjectREFR`, `Actor`, `PlayerCharacter`, `TESDataHandler`, and
+   `SKSE::MessagingInterface`; audit only vtables and implementations needed by the
+   selected starter plugin.

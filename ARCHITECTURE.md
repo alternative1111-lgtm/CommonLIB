@@ -16,7 +16,7 @@ Keep Windows x64 `sizeof`, member offsets, enums, and `static_assert` checks unc
 
 `CommonLibHostCallbacks` and `CommonLibHostConfig` use fixed primitive types and a single `extern "C"` ABI version field. ABI v2 uses `plugin_directory` and `runtime_version` initialization fields. Host callbacks never receive C++ types. Rebuild both sides when `abi_version` changes.
 
-Plugins must be built with the same Android NDK and C++ ABI as CommonLibSSE. They export a version-data object named `SKSEPlugin_Version` (or legacy `SKSEPlugin_Query`) and `SKSEPlugin_Load`. If the host supplies a nonzero runtime, version-data plugins must list that exact version in `compatibleVersions`; legacy query plugins receive the runtime in `QueryInterface`. `RE::ABI::GetWin64VTableSlot` only performs a raw lookup; Android virtual calls require ABI-audited thunks.
+Plugins must be built with the same Android NDK and C++ ABI as CommonLibSSE. They export a version-data object named `SKSEPlugin_Version` (or legacy `SKSEPlugin_Query`) and `SKSEPlugin_Load`. If the host supplies a nonzero runtime, version-data plugins must list that exact version in `compatibleVersions`; legacy query plugins receive the runtime in `QueryInterface`. `RE::ABI::CallWin64VTableSlot` bounds-checks a verified MSVC slot and routes invocation through a host `Win64CallThunk`; its minimal register frame maps integer/pointer arguments between AArch64 `X0-X3` and Win64 `RCX/RDX/R8/R9`. It does not implement a JIT execution backend or cover floating-point/stack arguments.
 
 ## Host integration
 

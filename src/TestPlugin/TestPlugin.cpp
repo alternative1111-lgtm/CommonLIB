@@ -50,7 +50,8 @@ SKSEPlugin_Load(const SKSE::LoadInterface* loadInterface)
     }
 
     REL::Relocation<RE::TESForm> unresolvedForm{ REL::ID{ 1 } };
-    SKSE::Trampoline trampoline(64);
+    alignas(16) std::array<std::byte, 64> trampolineBuffer{};
+    SKSE::Trampoline trampoline(trampolineBuffer);
     const auto trampolineMemory = trampoline.Allocate(16);
 
     (void)unresolvedForm.get();
