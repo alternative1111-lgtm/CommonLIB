@@ -44,7 +44,13 @@ arguments remain outside this minimal bridge.
 2. ARM64 trampoline and Win64 calling-convention bridge: CommonLib primitives are in
    place and unit-tested. A real host run still requires the APK's JIT-specific thunk
    implementation and executable-memory hook adapter.
-3. Minimal `RE` engine slice: pending. Keep scope to `BSFixedString`, `TESForm`,
-   `TESObjectREFR`, `Actor`, `PlayerCharacter`, `TESDataHandler`, and
-   `SKSE::MessagingInterface`; audit only vtables and implementations needed by the
-   selected starter plugin.
+3. Minimal `RE` engine slice: starter path implemented for `BSFixedString`
+   empty/copy lifetime handling, `TESDataHandler` and `PlayerCharacter` singleton
+   globals, and field-only `TESForm`/`TESObjectREFR` reads. Their Skyrim SE
+   Address Library IDs (514141 and 517014) resolve from the host's default
+   offset table. `libTestPlugin.so` exercises these paths and exposes
+   `CommonLibTestPlugin_GetCoreSliceState`; zero values in the offset file
+   represent unresolved addresses. Engine calls and dispatch through
+   the selected classes' `TODO(ABI)` vtables remain unsupported pending an
+   integrated Win64 JIT invocation thunk; do not treat Step 3 as complete until
+   the chosen plugin's required engine calls and virtual slots are verified.

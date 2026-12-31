@@ -11,6 +11,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(CommonLibSSE SHARED
     src/CommonLibBridge.cpp
     src/RE/B/BSFixedString.cpp
+    src/RE/P/PlayerCharacter.cpp
+    src/RE/T/TESDataHandler.cpp
     src/RE/Arch/ARM64Arch.cpp
     src/RE/Platform/AndroidPlatform.cpp
     src/SKSE/PluginLoader.cpp
@@ -69,6 +71,17 @@ if(BUILD_TESTING)
     target_include_directories(Win64VTableThunkTest PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
     target_compile_options(Win64VTableThunkTest PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME Win64VTableThunkTest COMMAND Win64VTableThunkTest)
+
+    add_executable(EngineSliceSingletonTest tests/EngineSliceSingletonTest.cpp)
+    target_include_directories(EngineSliceSingletonTest PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_compile_options(EngineSliceSingletonTest PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+        "-include${CMAKE_CURRENT_SOURCE_DIR}/include/PCH.h"
+    )
+    target_link_libraries(EngineSliceSingletonTest PRIVATE CommonLibSSE)
+    add_test(NAME EngineSliceSingletonTest COMMAND EngineSliceSingletonTest)
 endif()
 
 if(ANDROID)

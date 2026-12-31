@@ -36,7 +36,7 @@ namespace RE
 	class TESDataHandler : public BSTSingletonSDM<TESDataHandler>
 	{
 	public:
-		static TESDataHandler* GetSingleton();
+		__attribute__((visibility("default"))) static TESDataHandler* GetSingleton();
 
 		std::uint32_t LoadScripts();
 		TESForm*      LookupForm(FormID a_rawFormID, std::string_view a_modName);

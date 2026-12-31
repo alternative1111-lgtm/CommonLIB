@@ -99,6 +99,12 @@ template<class Type>
     return result < value ? 0 : result;
 }
 
+template<class Enum>
+[[nodiscard]] constexpr std::underlying_type_t<Enum> to_underlying(Enum value) noexcept
+{
+    return static_cast<std::underlying_type_t<Enum>>(value);
+}
+
 /// Compact enum wrapper used by CommonLibSSE's public engine structures.
 template<class Enum, class Underlying = std::underlying_type_t<Enum>>
 class enumeration {

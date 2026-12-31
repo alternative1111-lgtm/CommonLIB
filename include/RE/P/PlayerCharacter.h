@@ -280,7 +280,7 @@ namespace RE
 		// TODO(ABI): Preserve Windows x64 layout and audit MSVC vs Itanium ABI vtable layout.
 		virtual void          Unk_12E(void);                                                   // 12E - { return 0; }
 
-		static PlayerCharacter* GetSingleton();
+		__attribute__((visibility("default"))) static PlayerCharacter* GetSingleton();
 
 		void                     ActivatePickRef();
 		void                     AddPlayerAddItemEvent(TESObject* a_object, TESForm* a_owner, TESObjectREFR* a_container, AQUIRE_TYPE a_type);

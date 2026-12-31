@@ -18,6 +18,19 @@ Keep Windows x64 `sizeof`, member offsets, enums, and `static_assert` checks unc
 
 Plugins must be built with the same Android NDK and C++ ABI as CommonLibSSE. They export a version-data object named `SKSEPlugin_Version` (or legacy `SKSEPlugin_Query`) and `SKSEPlugin_Load`. If the host supplies a nonzero runtime, version-data plugins must list that exact version in `compatibleVersions`; legacy query plugins receive the runtime in `QueryInterface`. `RE::ABI::CallWin64VTableSlot` bounds-checks a verified MSVC slot and routes invocation through a host `Win64CallThunk`; its minimal register frame maps integer/pointer arguments between AArch64 `X0-X3` and Win64 `RCX/RDX/R8/R9`. It does not implement a JIT execution backend or cover floating-point/stack arguments.
 
+## Starter engine slice
+
+The starter plugin exercises `BSFixedString` empty/copy lifetime handling, the
+`TESDataHandler` and `PlayerCharacter` singleton globals, and field-only
+`TESForm`/`TESObjectREFR` reads. Their Skyrim SE Address Library IDs are 514141
+and 517014 respectively; `REL::ID` indices resolve through the host's default
+offset table, which the Lazy JIT wrapper binds to its configured target module.
+The offset-file value `0` marks an unresolved ID and remains a null address.
+Singleton getters return null when the host has not supplied an address. The
+selected classes' `TODO(ABI)` virtual slots remain unaudited for invocation:
+the Android test plugin does not dispatch through engine-owned vtables or call
+Win64 functions directly.
+
 ## Host integration
 
 1. Load `libCommonLibSSE.so`.

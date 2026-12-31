@@ -27,6 +27,7 @@ using LazyJITHookInstaller = uint32_t (*)(void* context, uintptr_t target,
 
 struct LazyJITHostContext {
     uintptr_t imageBase;
+    const char* defaultOffsetTable;
     const char* logTag;
     LazyJITHookInstaller installArm64Hook;
     void* hookContext;
@@ -96,7 +97,7 @@ bool LoadOffsetTable(const char* path, uintptr_t imageBase,
             offset > std::numeric_limits<uintptr_t>::max() - imageBase) {
             return false;
         }
-        loaded.push_back(imageBase + static_cast<uintptr_t>(offset));
+        loaded.push_back(offset == 0 ? 0 : imageBase + static_cast<uintptr_t>(offset));
     }
     if (input.bad() || loaded.empty()) {
         return false;
@@ -108,11 +109,16 @@ bool LoadOffsetTable(const char* path, uintptr_t imageBase,
 uintptr_t ResolveAddress(void* context, const char* table, uint32_t id)
 {
     const auto* host = static_cast<const LazyJITHostContext*>(context);
-    if (!host || !table) {
+    if (!host) {
         return 0;
     }
 
-    const auto found = host->offsetTables.find(table);
+    const char* tableName = table && *table ? table : host->defaultOffsetTable;
+    if (!tableName || !*tableName) {
+        return 0;
+    }
+
+    const auto found = host->offsetTables.find(tableName);
     return found != host->offsetTables.end() && id < found->second.size()
                ? found->second[id]
                : 0;
@@ -217,6 +223,7 @@ int main(int argc, char** argv)
 
     LazyJITHostContext host{
         .imageBase = FindModuleBase(targetModule),
+        .defaultOffsetTable = targetModule,
         .logTag = "LazyJITHost",
         .installArm64Hook = ResolveSymbol<LazyJITHookInstaller>(
             RTLD_DEFAULT, "LazyJIT_InstallArm64Hook"),
